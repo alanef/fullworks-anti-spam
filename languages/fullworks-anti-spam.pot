@@ -2,7 +2,7 @@
 # This file is distributed under the GPL-3.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: Anti-Spam Protection – No API Key, GDPR Friendly 3.0.2\n"
+"Project-Id-Version: Anti-Spam Protection – No API Key, GDPR Friendly 3.1.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/fullworks-anti-spam\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"

@@ -267,6 +267,18 @@ class Admin {
         exit;
     }
 
+    /**
+     * One-off options migrations, run once per site (admin_init runs per blog on multisite).
+     */
+    public function upgrade_options() {
+        if ( (int) get_option( 'fullworks_anti_spam_options_version' ) >= 1 ) {
+            return;
+        }
+        // Older versions wrote the whole options array to this stray option (AS-117).
+        delete_option( 'single_word_spam' );
+        update_option( 'fullworks_anti_spam_options_version', 1 );
+    }
+
     public function upgrade_db() {
         global $wpdb;
         $dbv = get_option( 'fullworks_anti_spam_db_version' );

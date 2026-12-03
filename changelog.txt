@@ -1,3 +1,19 @@
+= 3.1.1 =
+* Changed: tested with WordPress 7.2.
+* Fixed: upgrading from the free version to Pro without reactivating the plugin left the spam checker's training data missing. The admin showed a run of database errors once, and after that the checker had nothing to learn from. The missing data is now set up on the next admin page load, including on sites already affected. If it cannot be loaded, it is tried again once a day, not on every page load (Pro).
+* Fixed: the Account page tab bar showed Account twice.
+* Fixed: on the free version, another plugin calling the Anti-Spam API to log an email (`insert_email_log()`) caused a fatal "Class not found" error. It now does nothing unless the Pro email log is available.
+* Fixed: a Pro-only settings message was left in the free version's code.
+* Security: improved security
+* Changed: a notice now warns when spam caught on Fluent Forms or WPForms is still being emailed to you because no Spam Email address is set (Pro).
+* Added: a check for random-looking submissions, such as a message of meaningless mixed-case letters from a Gmail address padded with dots (Pro, on by default).
+* Fixed: on Fluent Forms and WPForms, spam caught by the deny list, the bot check or the IP blocklist was emailed without its spam tag, so it was not diverted to the Spam Email address (Pro).
+* Fixed: on Fluent Forms, a clean submission passed an empty result on to any other plugin checking the form, instead of the form's validation rules.
+* Changed: on Fluent Forms, submissions caught by the IP blocklist or the Single Words check are now rejected, as on other forms, instead of being emailed with a spam tag (Pro).
+* Fixed: on servers without PHP's mbstring extension, the Quarantine / Audit log failed to load when an entry showed a country flag (Pro).
+* Fixed: Single Words showed as off on some upgraded sites although it was active, and saving the settings switched it off.
+* Fixed: on recent WordPress versions, clicking Edit on an Allow / Deny rule did nothing. After a Cancel, editing the same rule again also reset it to Allow and IP.
+
 = 3.1.0 =
 * Updated Freemius SDK to the latest version
 * Added: Training Data tab under Settings → Anti-Spam (Pro). Shows what the spam checker has learned, split between entries supplied with the plugin and entries marked on your own site, with export to JSON and import (merge or replace) so a corrected file can be loaded back.
@@ -22,8 +38,7 @@
 * Fix: with "Send spam email to" set, that same fault could silently redirect
   the submitter's autoresponse to the quarantine address, so they received
   nothing at all.
-* Fix: submitted message content and the submitter's email address are no
-  longer attached as headers to unrelated emails sent later in the same request.
+* Security: improved security
 
 == Changelog ==
 = 3.0.1 =
@@ -110,7 +125,7 @@
 * Fix issue with CF7 and PHP 7.4.33 ( Pro Only )
 
 = 2.3.3 =
-* Fix issue where badly configured CF7 reCaptcha bypasses Fullworks Anti Spam ( Pro Only )
+* Fix: Contact Form 7 forms are now checked even when their reCaptcha is misconfigured ( Pro Only )
 
 = 2.3.2 =
 * Improve industry IP blocklists to reduce false positives ( Pro Only )

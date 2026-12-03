@@ -33,7 +33,7 @@
         $(document).on('click', '.fwas-allow-deny .edit', function (e) {
             e.preventDefault();
 
-            var td = $(this).closest('td');
+            var td = $(this).closest('th, td'); // Recent WP renders the primary column as <th> (AS-136).
             var allow_deny = td;
             var type = td.siblings('.type');
             var value = td.siblings('.value');
@@ -66,21 +66,35 @@
 
                 allow_deny.html(allow_deny_options);
                 type.html(type_options);
-                value.html('<input type="text" id="inputValue" value="' + selected_value + '"/>');
-                notes.html('<textarea style="width: 100%" id="inputNotes" >' + selected_notes + '</textarea>');
-                td.append('<br><br><button class="button button-primary edit-submit" type="button"'
-                    + ' data-actions="' + encodeURIComponent(actions) + '">' + __('Save', 'fullworks-anti-spam') + '</button>');
-                td.append('&nbsp;<button class="button edit-cancel" type="button" data-allow-deny="' + selected_allow_deny + '" '
-                    + 'data-allow-deny-text="' + selected_allow_deny_text + '" data-type="' + selected_type + '" '
-                    + 'data-type-text="' + selected_type_text + '" data-value="' + selected_value + '" data-notes="' + selected_notes
-                    + '" data-actions="' + encodeURIComponent(actions) + '">' // include the actions data
-                    + __('Cancel', 'fullworks-anti-spam') + '</button>');
+                /*
+                 * The value and notes may hold text a visitor submitted (a rule
+                 * promoted from Quarantine), so they are only ever set as text or
+                 * as a property, never concatenated into HTML (AS-142).
+                 */
+                value.empty().append($('<input type="text" id="inputValue"/>').val(selected_value));
+                notes.empty().append($('<textarea style="width: 100%" id="inputNotes"></textarea>').val(selected_notes));
+                td.append('<br><br>');
+                td.append($('<button class="button button-primary edit-submit" type="button"></button>')
+                    .text(__('Save', 'fullworks-anti-spam'))
+                    .data('actions', actions));
+                td.append('&nbsp;');
+                td.append($('<button class="button edit-cancel" type="button"></button>')
+                    .text(__('Cancel', 'fullworks-anti-spam'))
+                    .data({
+                        'allow-deny': selected_allow_deny,
+                        'allow-deny-text': selected_allow_deny_text,
+                        'type': selected_type,
+                        'type-text': selected_type_text,
+                        'value': selected_value,
+                        'notes': selected_notes,
+                        'actions': actions
+                    }));
             }
         });
         $(document).on("click", ".fwas-allow-deny .button.edit-cancel", function (e) {
             e.preventDefault();
             var btn = $(this);
-            var td = btn.closest('td');
+            var td = btn.closest('th, td');
             td.parent().next('.error-message').remove();
             var allow_deny = td;
             var type = td.siblings('.type');
@@ -93,17 +107,19 @@
             var selected_type_text = btn.data('type-text');
             var selected_value = btn.data('value');
             var selected_notes = btn.data('notes');
-            // Retrieve the row-actions data
-            var actions = decodeURIComponent(btn.data('actions'));
+            // Retrieve the row-actions data (the row's own server-built links)
+            var actions = btn.data('actions');
 
 
-            // Reset everything to its initial state
-            allow_deny.html('<div class="' + selected_allow_deny + ' select-item" data-selected="' + selected_allow_deny + '">' + selected_allow_deny_text + '</div>');
-            allow_deny.append('<div class="row-actions">' + actions + '</div>');
-            type.html('<div class="' + selected_type + ' select-item" data-selected="' + selected_type + '">' + selected_type_text + '</div>');
+            // Reset everything to its initial state, as text only (AS-142)
+            allow_deny.empty().append($('<div class="select-item"></div>')
+                .addClass(String(selected_allow_deny)).attr('data-select', selected_allow_deny).text(selected_allow_deny_text));
+            allow_deny.append($('<div class="row-actions"></div>').html(actions));
+            type.empty().append($('<div class="select-item"></div>')
+                .addClass(String(selected_type)).attr('data-select', selected_type).text(selected_type_text));
 
             value.text(selected_value);
-            notes.html(selected_notes);
+            notes.text(selected_notes);
 
 
             // Remove Save and Cancel buttons
@@ -112,7 +128,7 @@
         $(document).on("click", ".fwas-allow-deny .button.edit-submit", function (e) {
             e.preventDefault();
             var btn = $(this);
-            var td = btn.closest('td');
+            var td = btn.closest('th, td');
             var allow_deny = td
             var type = td.siblings('.type');
             var value = td.siblings('.value');
@@ -123,7 +139,7 @@
             var updated_value = value.find('input').val();
             var updated_notes = notes.find('textarea').val();
             // Retrieve the row-actions data
-            var actions = decodeURIComponent(btn.data('actions'));
+            var actions = btn.data('actions');
 
             var allow_deny_mapping = {
                 'allow': __('Allow', 'fullworks-anti-spam'),

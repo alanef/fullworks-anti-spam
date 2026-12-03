@@ -25,6 +25,7 @@
  */
 namespace Fullworks_Anti_Spam\Control;
 
+use Fullworks_Anti_Spam\Core\Training_Data;
 use Fullworks_Anti_Spam\Core\Utilities;
 /**
  * Class Activator
@@ -50,9 +51,48 @@ class Activator {
     }
 
     /**
-     *
+     * Option recording which plugin version and edition last ensured the tables.
      */
-    public static function create_tables() {
+    const SCHEMA_KEY_OPTION = 'fullworks_anti_spam_schema_key';
+
+    /**
+     * Make sure every table this build needs exists, outside activation (AS-161).
+     *
+     * Tables used to be created only by the activation hook. Pro needs a table
+     * free never creates, and Pro replacing an active free install (upload with
+     * "Replace current", or the in-dashboard upgrade) does not activate again, so
+     * the table never existed and the corpus import failed on it. Runs once per
+     * plugin version and edition; dbDelta leaves existing tables alone.
+     *
+     * @param object|null $freemius Freemius instance, defaults to the global.
+     *
+     * @return bool True if the tables were checked on this call.
+     */
+    public static function ensure_schema( $freemius = null ) {
+        if ( null === $freemius ) {
+            global $fwas_fs;
+            $freemius = $fwas_fs;
+        }
+        $edition = 'free';
+        $key = FULLWORKS_ANTI_SPAM_PLUGIN_VERSION . '|' . $edition;
+        if ( get_option( self::SCHEMA_KEY_OPTION ) === $key ) {
+            return false;
+        }
+        // create_tables() stamps db_version 2.0 for a fresh install; an existing
+        // site keeps its version so admin_init does not re-run old migrations.
+        $db_version = get_option( 'fullworks_anti_spam_db_version' );
+        self::create_tables( $freemius );
+        if ( false !== $db_version ) {
+            update_option( 'fullworks_anti_spam_db_version', $db_version );
+        }
+        update_option( self::SCHEMA_KEY_OPTION, $key );
+        return true;
+    }
+
+    /**
+     * @param object|null $freemius Freemius instance, defaults to the global.
+     */
+    public static function create_tables( $freemius = null ) {
         // database set up
         global $wpdb;
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
@@ -69,8 +109,11 @@ class Activator {
         $sql = "CREATE TABLE {$table_name} (\n\t\tID int NOT NULL AUTO_INCREMENT,\n\t\tallow_deny varchar(8) NOT NULL,\n\t\ttype varchar(16) NOT NULL,\n\t\tvalue varchar(256) NOT NULL,\n\t\tnotes varchar(256),\n\t\tPRIMARY KEY  (ID),\n\t\tINDEX type_idx (type)\n\t) {$charset_collate};";
         dbDelta( $sql );
         update_option( 'fullworks_anti_spam_db_version', '2.0' );
-        /** @var \Freemius $fwantispam_fs Freemius global object. */
-        global $fwas_fs;
+        if ( null === $freemius ) {
+            /** @var \Freemius $fwas_fs Freemius global object. */
+            global $fwas_fs;
+            $freemius = $fwas_fs;
+        }
         // create an email message log table
         $table_name = $wpdb->prefix . 'fwantispam_email_log';
         $sql = "CREATE TABLE {$table_name} (\n\t\t\tID int NOT NULL AUTO_INCREMENT,\n\t\t\tlogdate timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,\n\t\t\tformsystem varchar(256),\n\t\t\tformid varchar(256),\n\t\t\tsubject varchar(998),\n\t\t\treplyto varchar(998),\n\t\t\ttoemail varchar(998),\n\t\t\tspam_or_ham varchar(16),\n\t\t\theaders text,\n\t\t\tmessage text,\n\t\t\tPRIMARY KEY  (ID)\n\t\t) {$charset_collate};";

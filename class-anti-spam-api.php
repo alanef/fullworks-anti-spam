@@ -101,11 +101,17 @@ class Anti_Spam_Api {
 	 * - string or array $headers (optional): The headers of the email. It can be a string of a single header,
 	 *   or an array of multiple headers. Default is an empty string.
 	 *
+	 * Does nothing without the Pro email log: on the free version, which has no
+	 * Email_Log class, or on Pro without a licence.
+	 *
 	 * @return void
 	 * @api
 	 */
 	public function insert_email_log( $email_array, $form_system = '' ) {
 		global $fwas_fs;
+		if ( ! class_exists( Email_Log::class ) || ! isset( $fwas_fs ) || ! $fwas_fs->can_use_premium_code() ) {
+			return;
+		}
 		$email_log = new Email_Log( Utilities::get_instance(), $fwas_fs );
 		$email_log->insert_email_log( $email_array, $form_system );
 	}

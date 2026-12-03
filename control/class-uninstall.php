@@ -47,13 +47,21 @@ class Uninstall {
             self::delete_tables();
         }
         delete_option( "fullworks_anti_spam_db_version" );
+        // The tables are gone, so a reinstall must check them and import again (AS-161).
+        delete_option( 'fullworks_anti_spam_schema_key' );
+        delete_option( 'fullworks_anti_spam_seed_version' );
+        delete_option( 'fullworks_anti_spam_full_corpus_imported' );
         // settings
         delete_option( 'fullworks-anti-spam' );
         delete_option( 'fullworks_anti_spam_force_no_transmission' );
+        delete_option( 'fullworks_anti_spam_options_version' );
+        delete_option( 'fullworks_anti_spam_token_since' );
+        delete_option( 'single_word_spam' );
         // transients
         delete_transient( 'fullworks_anti_spam_key_name' );
         delete_transient( 'fullworks_anti_spam_key_value' );
         delete_transient( 'fwantispam_training_data_obj' );
+        delete_transient( 'fwantispam_corpus_retry_after' );
     }
 
     /**

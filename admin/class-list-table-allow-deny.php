@@ -127,7 +127,7 @@ class List_Table_Allow_Deny extends WP_List_Table {
 			return '<div class="string select-item" data-select="string">' . esc_html__( 'Expression', 'fullworks-anti-spam' ) . '</div>';
 		}
 
-		return '???' . $item['type'];
+		return '???' . esc_html( $item['type'] );
 	}
 
 	public function get_bulk_actions() {
@@ -237,10 +237,10 @@ class List_Table_Allow_Deny extends WP_List_Table {
 			case 'id':
 			case 'type':
 			case 'value':
-				return $item['value'];
+				return esc_html( $item['value'] );
 			case 'allow_deny':
 			case 'notes':
-				return $item['notes'] ?? '';
+				return esc_html( $item['notes'] ?? '' );
 			default:
 				//	return print_r( $item, true );
 		}

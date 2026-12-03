@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'fullworks/fullworks-anti-spam',
-        'pretty_version' => '3.1.0',
-        'version' => '3.1.0.0',
-        'reference' => 'c7b7da57d942efe4fcaf8f2ff70050defff67e3b',
+        'pretty_version' => '3.1.1',
+        'version' => '3.1.1.0',
+        'reference' => '782bc58cae27713f329d87f3e11a9fcfc16a916d',
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -44,16 +44,16 @@
         'freemius/wordpress-sdk' => array(
             'pretty_version' => '2.13.5',
             'version' => '2.13.5.0',
-            'reference' => '59ef9f3fc15399a151a8d090c6cae9f14010bb50',
+            'reference' => '0875c4ee3c941572f44d60cb2a687c54295db3d7',
             'type' => 'library',
             'install_path' => __DIR__ . '/../freemius/wordpress-sdk',
             'aliases' => array(),
             'dev_requirement' => false,
         ),
         'fullworks/fullworks-anti-spam' => array(
-            'pretty_version' => '3.1.0',
-            'version' => '3.1.0.0',
-            'reference' => 'c7b7da57d942efe4fcaf8f2ff70050defff67e3b',
+            'pretty_version' => '3.1.1',
+            'version' => '3.1.1.0',
+            'reference' => '782bc58cae27713f329d87f3e11a9fcfc16a916d',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

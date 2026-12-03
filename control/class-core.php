@@ -218,6 +218,7 @@ class Core {
         $purge = new Purge($this->get_plugin_name(), $this->get_version());
         add_action( 'fullworks_anti_spam_daily_admin', array($purge, 'daily') );
         add_action( 'admin_init', array($plugin_admin, 'upgrade_db') );
+        add_action( 'admin_init', array($plugin_admin, 'upgrade_options') );
     }
 
     /**
@@ -245,6 +246,15 @@ class Core {
         );
         add_action( 'init', array($forms_hooks, 'set_init_hooks'), 0 );
         add_action( 'plugins_loaded', array($forms_hooks, 'set_plugins_loaded_hooks'), 0 );
+        /*
+         * Tables are otherwise created only on activation, which an upgrade from
+         * free to Pro does not trigger (AS-161). Once per version and edition,
+         * and before the corpus import below that needs the Pro table. Not on
+         * the front end, for the same reason as the import.
+         */
+        if ( is_admin() || wp_doing_cron() || defined( 'WP_CLI' ) && WP_CLI ) {
+            Activator::ensure_schema( $this->freemius );
+        }
     }
 
 }

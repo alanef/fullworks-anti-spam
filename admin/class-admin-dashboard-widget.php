@@ -153,7 +153,7 @@ class Admin_Dashboard_Widget {
         foreach ( $installed_forms as $form_name => $form_data ) {
             $protection_level = ( isset( $form_data['protection_level'] ) ? $form_data['protection_level'] : 0 );
             $has_free_bot_protection = $protection_level === 1;
-            $is_premium = $this->freemius->can_use_premium_code__premium_only();
+            $is_premium = $this->freemius->can_use_premium_code();
             ?>
 					<li>
 						<?php 

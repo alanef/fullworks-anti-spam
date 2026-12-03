@@ -78,6 +78,8 @@ class Freemius_Config {
                 'is_org_compliant' => true,
             ) );
         }
+        // Account page otherwise prints its own tab bar and the SDK appends Account again.
+        $fwas_fs->add_filter( 'hide_account_tabs', '__return_true' );
         $fwas_fs->add_filter( 'plugin_icon', function () {
             return FULLWORKS_ANTI_SPAM_PLUGIN_DIR . 'admin/images/brand/icon-256x256.svg';
         } );

@@ -183,27 +183,28 @@ class Forms_Hooks {
             $message
         );
         if ( false === $is_spam ) {
-            return false;
+            return $original_validations;
+            // the [ rules, messages ] pair this filter must pass on
         }
-        if ( 'BOT' === $is_spam ) {
+        /*
+         * Verdicts that reject the submission. ML HUMAN, and the AS-115 random
+         * rule (reported as HUMAN), are delivered with a spam tag instead, so a
+         * false positive stays recoverable (AS-116; moving random to reject is AS-134).
+         */
+        $rejections = array(
+            'BOT'        => __( 'You seem to be a bot, sorry but you are unable to submit this form', 'fullworks-anti-spam' ),
+            'DENY'       => __( 'Your IP or email of content looks like spam. If this is an issue contact the website owner.', 'fullworks-anti-spam' ),
+            'IP_BLK_LST' => __( 'IP address is blocklisted, check your IP reputation', 'fullworks-anti-spam' ),
+            'SNGL_WRD'   => __( 'Please write more, one word submissions are not allowed', 'fullworks-anti-spam' ),
+        );
+        if ( isset( $rejections[$is_spam] ) ) {
             throw new \FluentForm\Framework\Validator\ValidationException(
                 '',
                 422,
                 null,
                 array(
                     'errors' => array(
-                        'restricted' => array(esc_html__( 'You seem to be a bot, sorry but you are unable to submit this form', 'fullworks-anti-spam' )),
-                    ),
-                )
-            );
-        } elseif ( 'DENY' === $is_spam ) {
-            throw new \FluentForm\Framework\Validator\ValidationException(
-                '',
-                422,
-                null,
-                array(
-                    'errors' => array(
-                        'restricted' => array(esc_html__( 'Your IP or email of content looks like spam. If this is an issue contact the website owner.', 'fullworks-anti-spam' )),
+                        'restricted' => array(esc_html( $rejections[$is_spam] )),
                     ),
                 )
             );

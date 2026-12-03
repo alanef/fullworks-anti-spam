@@ -165,12 +165,12 @@ class Spam_Checks {
         $this->options = array_merge( $this->options, $options );
         self::$current_submitter_email = (string) $email;
         $this->utilities->debug_log( array(
-            'submission_id' => $this->submission_id,
-            'step:'         => 'is_spam: About to check',
-            'content:'      => $message,
-            'is_spam:'      => $spam,
-            'form_system'   => $form_system,
-            'email'         => $email,
+            'submission_id'  => $this->submission_id,
+            'step:'          => 'is_spam: About to check',
+            'content_length' => strlen( (string) $message ),
+            'is_spam:'       => $spam,
+            'form_system'    => $form_system,
+            'email_present'  => '' !== (string) $email,
         ) );
         $this->set_spam_level( 0 );
         if ( false !== $spam ) {
@@ -187,7 +187,7 @@ class Spam_Checks {
                 'step:'          => 'is_spam: DENY rule matched',
                 'rule_type:'     => $deny_result['type'],
                 'rule:'          => $deny_result['rule'],
-                'checked_value:' => $deny_result['checked_value'],
+                'checked_length' => strlen( (string) $deny_result['checked_value'] ),
             ) );
             $this->set_spam_level( 100 );
             $spam = 'DENY';
@@ -199,7 +199,7 @@ class Spam_Checks {
                 'step:'          => 'is_spam: ALLOW rule matched',
                 'rule_type:'     => $allow_result['type'],
                 'rule:'          => $allow_result['rule'],
-                'checked_value:' => $allow_result['checked_value'],
+                'checked_length' => strlen( (string) $allow_result['checked_value'] ),
             ) );
             $this->set_spam_level( 0 );
             return false;
@@ -207,6 +207,8 @@ class Spam_Checks {
         }
         $ml_score = null;
         // ML spam probability, set only if content checking runs.
+        $random_note = '';
+        // AS-115 reason for the audit log, set only if the random check runs.
         $option = ( 'comments' == $form_system ? 'comments' : 'forms' );
         if ( !$spam && isset( $this->options[$option] ) && $this->options[$option] && $forms[$form_system]['protection_level'] > 0 ) {
             if ( !$offline ) {
@@ -240,16 +242,71 @@ class Spam_Checks {
         // Second condition: Check if 'data' key in POST variable contains the key-value pair
         // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- No action as fullworks_anti_spam_key_name is a custom style of nonce dynamically generated plus not stored
         $is_valid_type_2 = !empty( $_POST['data'] ) && false !== strpos( $_POST['data'], $key . '=' . $value );
+        $static_valid = $is_valid_type_1 || $is_valid_type_2;
+        /*
+         * AS-114: the per-request token. Log-only unless enforced: the static
+         * key above still decides, and token failures are only recorded, until
+         * the token has been proven on live sites (AS-129).
+         */
+        $enforce = (bool) apply_filters( 'fwas_bot_token_enforce', false );
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the token is the check
+        $token_result = Bot_Token::for_site()->check( Bot_Token::from_post( wp_unslash( $_POST ), $key . '_t' ), $enforce );
+        if ( 'ok' !== $token_result ) {
+            $this->utilities->debug_log( array(
+                'submission_id' => $this->submission_id,
+                'step:'         => 'is_valid: bot token not valid',
+                'token_result'  => $token_result,
+                'enforced'      => $enforce,
+                'static_key_ok' => $static_valid,
+            ) );
+        }
+        if ( $enforce ) {
+            $in_transition = $this->in_token_transition();
+            // starts the clock the first time enforce runs
+            return 'ok' === $token_result || $static_valid && $in_transition;
+        }
         // Return true if any of the conditions is true
         $this->utilities->debug_log( array(
             'submission_id' => $this->submission_id,
             'step:'         => 'is_valid: Checking keys',
-            'key:'          => $key,
-            'value:'        => $value,
-            'valid1:'       => ( !empty( $_POST[$key] ) ? sanitize_text_field( $_POST[$key] ) : '' ),
-            'valid2:'       => ( !empty( $_POST['data'] ) ? sanitize_text_field( $_POST['data'] ) : '' ),
+            'static_key_ok' => $static_valid,
+            'fields'        => $this->posted_field_names(),
         ) );
-        return $is_valid_type_1 || $is_valid_type_2;
+        return $static_valid;
+    }
+
+    /**
+     * Names of the posted fields, including those inside Fluent's serialised
+     * $_POST['data'], for the debug log. Never the values.
+     *
+     * @return string[]
+     */
+    private function posted_field_names() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- names only, for the debug log
+        $names = array_keys( $_POST );
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- names only, for the debug log
+        if ( isset( $_POST['data'] ) && is_string( $_POST['data'] ) ) {
+            parse_str( wp_unslash( $_POST['data'] ), $data );
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+            $names = array_merge( $names, array_map( fn( $name ) => 'data-' . $name, array_keys( $data ) ) );
+        }
+        return array_map( 'sanitize_key', $names );
+    }
+
+    /**
+     * For a while after the token is first enforced the static key is still
+     * accepted, so visitors on pages, or behind page and script caches, from
+     * before then are not blocked. Default 3 days, the static key's own life.
+     *
+     * @return bool
+     */
+    private function in_token_transition() {
+        $since = (int) get_option( 'fullworks_anti_spam_token_since' );
+        if ( !$since ) {
+            $since = time();
+            update_option( 'fullworks_anti_spam_token_since', $since );
+        }
+        return time() - $since < (int) apply_filters( 'fwas_bot_token_transition', 3 * DAY_IN_SECONDS );
     }
 
     public function ip_in_subnet( $ip, $subnet ) {
@@ -388,6 +445,20 @@ class Spam_Checks {
         return array(
             'matched' => false,
         );
+    }
+
+    /**
+     * wp_mail filter: remove the checked-content key the Email Log did not take.
+     *
+     * @param array $args wp_mail arguments.
+     *
+     * @return array
+     */
+    public static function drop_checked_content( $args ) {
+        if ( is_array( $args ) ) {
+            unset($args[Email_Log::CHECKED_CONTENT_KEY]);
+        }
+        return $args;
     }
 
 }

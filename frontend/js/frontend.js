@@ -51,25 +51,72 @@ let honeyInputAdded = false;
 
     /** anti spam fields */
     $(function () {
+        let keys = null;      // last fwas_get_keys response: name/value, plus token_name/token (AS-114)
+        let keysAt = 0;       // when it arrived, for refreshing the token
+        let fetching = false;
+
+        const setField = (form, name, value) => {
+            let $input = $(form).find(`input[name='${name}']`);
+            if (!$input.length) {
+                $input = $("<input type='hidden' />").attr('name', name);
+                $(form).prepend($input);
+            }
+            $input.val(value);
+        };
+        const placeKeys = () => {
+            $(fas_forms).each(function () {
+                setField(this, keys.name, keys.value);
+                if (keys.token_name) {
+                    setField(this, keys.token_name, keys.token);
+                }
+            });
+        };
+        const fetchKeys = () => {
+            if (fetching) {
+                return;
+            }
+            fetching = true;
+            $.ajax({
+                url: FullworksAntiSpamFELO.ajax_url,
+                type: 'POST',
+                dataType: 'json',
+                data: { action: "fwas_get_keys" },
+                success: function (response) {
+                    keys = response;
+                    keysAt = Date.now();
+                    placeKeys();
+                    honeyInputAdded = true;
+                },
+                complete: function () {
+                    fetching = false;
+                }
+            });
+        };
         const addHoneyInput = () => {
-            if ((sustainedActivity || isBackAction()) && !honeyInputAdded) {
-                $.ajax({
-                    url: FullworksAntiSpamFELO.ajax_url,
-                    type: 'POST',
-                    dataType: 'json',
-                    data: { action: "fwas_get_keys" },
-                    success: function (response) {
-                        const fas_honeyinput = `<input type='hidden' name='${response.name}' value='${response.value}' />`;
-                        $(fas_forms).each(function () {
-                            if (!$(this).find(`input[name='${FullworksAntiSpamFELO.name}']`).length) {
-                                $(this).prepend(fas_honeyinput);
-                            }
-                        });
-                        honeyInputAdded = true;
-                    }
-                });
+            if (keys) {
+                placeKeys();   // a form added after load gets the fields too
+            } else if (sustainedActivity || isBackAction()) {
+                fetchKeys();
             }
         };
+        // A token is single use: after a submit (an AJAX form may be resubmitted after a
+        // validation error without reloading), and when a long-idle tab is used again, get a new one.
+        const refreshKeys = () => {
+            if (keys) {
+                fetchKeys();
+            }
+        };
+        document.addEventListener('submit', function (event) {
+            if ($(event.target).is(fas_forms)) {
+                setTimeout(refreshKeys, 3000);
+            }
+        }, true);
+        document.addEventListener('visibilitychange', function () {
+            if ('visible' === document.visibilityState && Date.now() - keysAt > 30 * 60 * 1000) {
+                refreshKeys();
+            }
+        });
+        setInterval(refreshKeys, 30 * 60 * 1000);
         const detectActivity = () => {
             if (!sustainedActivity) {
                 clearTimeout(activityTimer);
@@ -83,7 +130,16 @@ let honeyInputAdded = false;
         // Adding 'focus' event to catch Tab key navigation
         $(document).on('focus', 'input, select, textarea, button, a', detectActivity);
         // Mutation observer to ensure the form keeps the honeyinput field
-        const mutationObserver = new MutationObserver(addHoneyInput);
+        let observerQueued = false;
+        const mutationObserver = new MutationObserver(() => {
+            if (!observerQueued) {
+                observerQueued = true;
+                requestAnimationFrame(() => {
+                    observerQueued = false;
+                    addHoneyInput();
+                });
+            }
+        });
         mutationObserver.observe(document.body, { childList: true, subtree: true });
 
         // Mark the current state as a back action before the page unloads
@@ -92,8 +148,8 @@ let honeyInputAdded = false;
         // Handle page restoration from back/forward cache
         window.addEventListener('pageshow', function(event) {
             if (event.persisted) {
-                // Page was restored from bfcache, ensure honeyinput is added
-                addHoneyInput();
+                // Restored from bfcache: the token on the page may already have been used
+                keys ? refreshKeys() : addHoneyInput();
             }
         });
     });

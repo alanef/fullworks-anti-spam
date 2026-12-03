@@ -219,7 +219,8 @@ class Utilities {
             return '';
         }
         $cc = strtoupper( $cc );
-        return mb_chr( 127397 + ord( $cc[0] ) ) . mb_chr( 127397 + ord( $cc[1] ) );
+        // Numeric entities, so no mbstring dependency (AS-135).
+        return html_entity_decode( '&#' . (127397 + ord( $cc[0] )) . ';&#' . (127397 + ord( $cc[1] )) . ';', ENT_NOQUOTES, 'UTF-8' );
     }
 
     /**
@@ -229,14 +230,12 @@ class Utilities {
      * @return mixed|void
      */
     public function get_uid( $option, $length ) {
-        $this->debug_log( 'getting UID' );
         $uid = get_transient( $option );
-        $this->debug_log( 'got UID: ' . $uid );
         if ( false === $uid ) {
-            $this->debug_log( 'setting UID' );
+            $this->debug_log( 'setting UID for ' . $option );
+            // never the value (AS-132)
             $uid = wp_generate_password( $length, false, false );
             set_transient( $option, $uid, 3 * DAY_IN_SECONDS );
-            $this->debug_log( 'got UID: ' . $uid );
             $random_version = $this->get_random_version();
             set_transient( 'fullworks_anti_spam_random_version', $random_version + 1 );
         }
@@ -451,6 +450,43 @@ class Utilities {
             }
         }
         return false;
+    }
+
+    /**
+     * Reduce a value to a single line that is safe inside a header-style line.
+     *
+     * CR, LF and every other control character become a space, so the value
+     * can never start a new header line (AS-139).
+     *
+     * @param mixed $value Value to clean.
+     *
+     * @return string
+     */
+    /**
+     * wp_mail headers as one string that ends with a line break, so a header
+     * appended after it starts on its own line. Array headers are joined with
+     * CRLF; an empty value stays empty.
+     *
+     * @param string|array $headers wp_mail headers.
+     *
+     * @return string
+     */
+    public static function headers_as_string( $headers ) {
+        if ( is_array( $headers ) ) {
+            $headers = implode( "\r\n", $headers );
+        }
+        $headers = (string) $headers;
+        if ( '' !== $headers && "\n" !== substr( $headers, -1 ) ) {
+            $headers .= "\r\n";
+        }
+        return $headers;
+    }
+
+    public static function header_safe( $value ) {
+        if ( !is_scalar( $value ) ) {
+            return '';
+        }
+        return trim( preg_replace( '/[\\x00-\\x1F\\x7F]+/', ' ', (string) $value ) );
     }
 
     /**

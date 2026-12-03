@@ -354,6 +354,10 @@ class Admin_Settings extends Admin_Pages {
             'title' => esc_html__( 'Forms', 'fullworks-anti-spam' ),
             'tip'   => esc_html__( 'Forms types protected, without Captcha, Gravity Forms, Contact Form 7, WPForms, Fusion Forms, QEM, QCF, WP Registration and WooCommerce Registrations', 'fullworks-anti-spam' ),
         );
+        $this->titles['Random Submissions'] = array(
+            'title' => esc_html__( 'Random Submissions', 'fullworks-anti-spam' ),
+            'tip'   => esc_html__( 'Treat a message made only of meaningless mixed-case letters as spam: three or more such words, or any from a Gmail address padded with dots. Names in other scripts, codes with digits, and ordinary words are never matched.', 'fullworks-anti-spam' ),
+        );
         $this->titles['Single Words'] = array(
             'title' => esc_html__( 'Single Words', 'fullworks-anti-spam' ),
             'tip'   => esc_html__( 'Single words, often random in text areas, can be a sign of spam, check this option to always decide one word answers are always spam', 'fullworks-anti-spam' ),
@@ -712,26 +716,21 @@ class Admin_Settings extends Admin_Pages {
         ?>
                         >
 						<?php 
-        // Build message showing current protection status
-        if ( $this->freemius->is__premium_only() && $this->freemius->can_use_premium_code() ) {
-            // Premium users: Simple enable message
-            $msg = esc_html__( 'Enable bot spam protection for forms input', 'fullworks-anti-spam' );
+        // Build message showing current protection status.
+        // Free users: Show which forms have bot protection and upgrade option
+        // Get forms with free bot protection dynamically (protection_level = 1)
+        $forms_with_free_bot_protection = Forms_Registrations::get_installed_form_names_by_protection_level( 1 );
+        if ( !empty( $forms_with_free_bot_protection ) ) {
+            $msg = sprintf( 
+                /* translators: %s: comma-separated list of form names */
+                esc_html__( 'Bot protection enabled for %s.', 'fullworks-anti-spam' ),
+                implode( ', ', $forms_with_free_bot_protection )
+             );
+            $msg .= ' <a href="' . esc_url( $this->freemius->get_trial_url() ) . '">' . esc_html__( 'Activate the FREE trial', 'fullworks-anti-spam' ) . '</a> ';
+            $msg .= esc_html__( 'for full protection (human spam + IP blocklist) on all forms', 'fullworks-anti-spam' );
         } else {
-            // Free users: Show which forms have bot protection and upgrade option
-            // Get forms with free bot protection dynamically (protection_level = 1)
-            $forms_with_free_bot_protection = Forms_Registrations::get_installed_form_names_by_protection_level( 1 );
-            if ( !empty( $forms_with_free_bot_protection ) ) {
-                $msg = sprintf( 
-                    /* translators: %s: comma-separated list of form names */
-                    esc_html__( 'Bot protection enabled for %s.', 'fullworks-anti-spam' ),
-                    implode( ', ', $forms_with_free_bot_protection )
-                 );
-                $msg .= ' <a href="' . esc_url( $this->freemius->get_trial_url() ) . '">' . esc_html__( 'Activate the FREE trial', 'fullworks-anti-spam' ) . '</a> ';
-                $msg .= esc_html__( 'for full protection (human spam + IP blocklist) on all forms', 'fullworks-anti-spam' );
-            } else {
-                $msg = '<a href="' . esc_url( $this->freemius->get_trial_url() ) . '">' . esc_html__( 'Activate the FREE trial', 'fullworks-anti-spam' ) . '</a> ';
-                $msg .= esc_html__( 'to enable bot spam protection for forms input', 'fullworks-anti-spam' );
-            }
+            $msg = '<a href="' . esc_url( $this->freemius->get_trial_url() ) . '">' . esc_html__( 'Activate the FREE trial', 'fullworks-anti-spam' ) . '</a> ';
+            $msg .= esc_html__( 'to enable bot spam protection for forms input', 'fullworks-anti-spam' );
         }
         echo wp_kses_post( $msg );
         ?>
@@ -996,7 +995,7 @@ class Admin_Settings extends Admin_Pages {
                                                                           id="fullworks-anti-spam[single_word_spam]"
                                                                           value="1"
 						<?php 
-        checked( '1', $opt_single_word_spam );
+        checked( !empty( $opt_single_word_spam ) );
         echo esc_attr( $disabled );
         ?>>
 					<?php 
@@ -1009,6 +1008,8 @@ class Admin_Settings extends Admin_Pages {
         $this->display_tip( 'Single Words' );
         ?>
             </tr>
+			<?php 
+        ?>
             </tbody>
         </table>
 		<?php 

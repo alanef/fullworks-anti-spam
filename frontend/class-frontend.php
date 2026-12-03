@@ -31,6 +31,7 @@
 
 namespace Fullworks_Anti_Spam\FrontEnd;
 
+use Fullworks_Anti_Spam\Core\Bot_Token;
 use Fullworks_Anti_Spam\Core\Forms_Registrations;
 use Fullworks_Anti_Spam\Core\Utilities;
 
@@ -96,9 +97,13 @@ class FrontEnd {
 
 	public function get_keys() {
 		/* ajax function  fwas_get_keys as action to return as json */
+		$name = $this->utilities->get_uid( 'fullworks_anti_spam_key_name', 12 );
 		wp_send_json( array(
-			'name'           => $this->utilities->get_uid( 'fullworks_anti_spam_key_name', 12 ),
+			'name'           => $name,
 			'value'          => $this->utilities->get_uid( 'fullworks_anti_spam_key_value', 64 ),
+			// AS-114: per-request token, never cached in page HTML.
+			'token_name'     => $name . '_t',
+			'token'          => Bot_Token::for_site()->issue(),
 		) );
 
 	}
